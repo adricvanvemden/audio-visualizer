@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Three.js Audio Visualizer</title>
+    <style>
+        body { margin: 0; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        window.addEventListener('load', function(){
+            // Set up scene, camera, and renderer
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            // Handle window resize
+            window.addEventListener('resize', function() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Create bars
+            const bars = [];
+            const barCount = 64;
+            const barWidth = 0.5;
+            const barSpacing = 0.1;
+            for (let i = 0; i < barCount; i++) {
+                const geometry = new THREE.BoxGeometry(barWidth, 1, barWidth);
+                const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(`hsl(${i * 360 / barCount}, 100%, 50%)`) });
+                const bar = new THREE.Mesh(geometry, material);
+                bar.position.x = (i - barCount / 2) * (barWidth + barSpacing);
+                scene.add(bar);
+                bars.push(bar);
+            }
+
+            camera.position.z = 50;
+
+            // Set up audio
+            const listener = new THREE.AudioListener();
+            camera.add(listener);
+            const audio = new THREE.Audio(listener);
+
+            // Capture audio from internal speaker
+            navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+                const audioContext = listener.context;
+                const source = audioContext.createMediaStreamSource(stream);
+                audio.setNodeSource(source);
+
+                const analyser = new THREE.AudioAnalyser(audio, 32);
+
+                // Animation loop
+                function animate() {
+                    requestAnimationFrame(animate);
+
+                    // Get audio data
+                    const data = analyser.getFrequencyData();
+
+                    // Update bars
+                    for (let i = 0; i < bars.length; i++) {
+                        const scale = data[i] / 256;
+                        bars[i].scale.y = scale * 10;
+                    }
+
+                    renderer.render(scene, camera);
+                }
+                animate();
+            }).catch(function(err) {
+                console.error('Error accessing audio stream:', err);
+            });
+        });
+    </script>
+</body>
+</html>

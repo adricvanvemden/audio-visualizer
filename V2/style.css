@@ -1,0 +1,46 @@
+body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-color: #000;
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+}
+
+.controls  {
+    position: fixed;
+    left: 12px;
+    top: 12px;
+    display: flex;
+    gap: 8px;
+    background-color: gray;
+    padding: 8px;
+    border-radius: 4px 0px 4px 4px;
+
+    .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background-color: gray;
+        padding: 8px;
+        border-radius: 4px 0px 4px 4px;
+    }
+
+    #toggle-controls {
+        padding: 10px;
+        background-color: gray;
+        color: #fff;
+        border: none;
+        cursor: pointer;
+    }
+    
+    #toggle-controls:hover {
+        background-color: #666;
+    }
+}
+

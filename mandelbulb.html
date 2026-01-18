@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mandelbulb 3D Fractal</title>
+    <style>
+        body { margin: 0; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <script type="module">
+        import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js';
+        import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js';
+
+        // Initialize scene, camera, and renderer
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Add OrbitControls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; // Enable damping (inertia)
+        controls.dampingFactor = 0.25;
+        controls.screenSpacePanning = false;
+        controls.minDistance = 50;
+        controls.maxDistance = 500;
+
+        // Mandelbulb parameters
+        const iterations = 10;
+        const power = 8;
+        const scale = 20; // Increased scale for better visibility
+
+        // Create Mandelbulb geometry
+        const geometry = new THREE.BufferGeometry();
+        const vertices = [];
+        const colors = [];
+
+        for (let x = -100; x < 100; x++) { // Increased range for better visibility
+            for (let y = -100; y < 100; y++) {
+                for (let z = -100; z < 100; z++) {
+                    let zx = x / scale;
+                    let zy = y / scale;
+                    let zz = z / scale;
+                    let dr = 1.0;
+                    let r = 0.0;
+
+                    for (let i = 0; i < iterations; i++) {
+                        r = Math.sqrt(zx * zx + zy * zy + zz * zz);
+                        if (r > 2.0) break;
+
+                        // Convert to polar coordinates
+                        let theta = Math.acos(zz / r);
+                        let phi = Math.atan2(zy, zx);
+                        dr = Math.pow(r, power - 1.0) * power * dr + 1.0;
+
+                        // Scale and rotate the point
+                        let zr = Math.pow(r, power);
+                        theta = theta * power;
+                        phi = phi * power;
+
+                        // Convert back to cartesian coordinates
+                        zx = zr * Math.sin(theta) * Math.cos(phi);
+                        zy = zr * Math.sin(theta) * Math.sin(phi);
+                        zz = zr * Math.cos(theta);
+
+                        zx += x / scale;
+                        zy += y / scale;
+                        zz += z / scale;
+                    }
+
+                    if (r < 2.0) {
+                        vertices.push(x, y, z);
+                        colors.push((x + 100) / 200, (y + 100) / 200, (z + 100) / 200);
+                    }
+                }
+            }
+        }
+
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+        // Create material and mesh
+        const material = new THREE.PointsMaterial({ size: 0.5, vertexColors: true }); // Increased point size
+        const mandelbulb = new THREE.Points(geometry, material);
+        scene.add(mandelbulb);
+
+        // Set camera position
+        camera.position.z = 300; // Adjusted camera position for better visibility
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); // Update controls
+            mandelbulb.rotation.x += 0.01;
+            mandelbulb.rotation.y += 0.01;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

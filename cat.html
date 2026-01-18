@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Audio Visualizer</title>
+    <style>
+        body { margin: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; background-color: #000; }
+        canvas { width: 100%; height: 80%; }
+        .controls { display: flex; justify-content: center; align-items: center; margin-top: 10px; }
+        .controls input { margin: 0 10px; }
+    </style>
+</head>
+<body>
+    <canvas id="visualizer"></canvas>
+    <div class="controls">
+        <label for="color1">Color 1:</label>
+        <input type="color" id="color1" value="#ff3232">
+        <label for="color2">Color 2:</label>
+        <input type="color" id="color2" value="#32ff32">
+        <label for="color3">Color 3:</label>
+        <input type="color" id="color3" value="#3232ff">
+        <label for="sensitivity">Sensitivity:</label>
+        <input type="range" id="sensitivity" min="0.1" max="2" step="0.1" value="1">
+        <label for="bars">Bars:</label>
+        <input type="number" id="bars" min="10" max="256" step="1" value="1000">
+        <label for="fftSize">FFT Size:</label>
+        <input type="number" id="fftSize" min="32" max="2048" step="32" value="2048">
+    </div>
+    <script>
+        window.addEventListener('load', function(){
+            const canvas = document.getElementById('visualizer');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const color1Input = document.getElementById('color1');
+            const color2Input = document.getElementById('color2');
+            const color3Input = document.getElementById('color3');
+            const sensitivityInput = document.getElementById('sensitivity');
+            const barsInput = document.getElementById('bars');
+            const fftSizeInput = document.getElementById('fftSize');
+
+            class Microphone {
+                constructor(fftSize) {
+                    this.initialized = false;
+                    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+                        this.audioCtx = new AudioContext();
+                        this.microphone = this.audioCtx.createMediaStreamSource(stream);
+                        this.analyser = this.audioCtx.createAnalyser();
+                        this.setFftSize(fftSize);
+                        this.microphone.connect(this.analyser);
+                        this.initialized = true;
+                    }).catch((err) => {
+                        alert(err);
+                    });
+                }
+
+                setFftSize(fftSize) {
+                    this.analyser.fftSize = fftSize;
+                    const bufferLength = this.analyser.frequencyBinCount;
+                    this.dataArray = new Uint8Array(bufferLength);
+                }
+
+                getFrequencyData() {
+                    this.analyser.getByteFrequencyData(this.dataArray);
+                    return this.dataArray;
+                }
+            }
+
+            let fftSize = parseInt(fftSizeInput.value);
+            const microphone = new Microphone(fftSize);
+
+            fftSizeInput.addEventListener('change', () => {
+                fftSize = parseInt(fftSizeInput.value);
+                microphone.setFftSize(fftSize);
+            });
+
+            function interpolateColor(color1, color2, factor) {
+                const result = color1.slice(1).match(/.{2}/g).map((hex, i) => {
+                    const c1 = parseInt(hex, 16);
+                    const c2 = parseInt(color2.slice(1).match(/.{2}/g)[i], 16);
+                    return Math.round(c1 + (c2 - c1) * factor).toString(16).padStart(2, '0');
+                });
+                return `#${result.join('')}`;
+            }
+
+            function drawVisualizer() {
+                if (microphone.initialized) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    const frequencyData = microphone.getFrequencyData();
+                    const numBars = parseInt(barsInput.value);
+                    const barWidth = (canvas.width / numBars) * 2.5;
+                    let barHeight;
+                    let x = 0;
+
+                    const color1 = color1Input.value;
+                    const color2 = color2Input.value;
+                    const color3 = color3Input.value;
+                    const sensitivity = parseFloat(sensitivityInput.value);
+
+                    for (let i = 0; i < numBars; i++) {
+                        const index = Math.floor(i * frequencyData.length / numBars);
+                        barHeight = frequencyData[index] * sensitivity;
+                        const factor = i / numBars;
+                        const color = interpolateColor(interpolateColor(color1, color2, factor), color3, factor);
+                        ctx.fillStyle = color;
+                        ctx.fillRect(x, canvas.height - barHeight / 2, barWidth, barHeight / 2);
+                        x += barWidth + 1;
+                    }
+                }
+                requestAnimationFrame(drawVisualizer);
+            }
+            drawVisualizer();
+
+            window.addEventListener('resize', function(){
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+        });
+    </script>
+</body>
+</html>

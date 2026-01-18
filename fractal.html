@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Fractal Audio Visualizer</title>
+    <style>
+        body { margin: 0; }
+        canvas { display: block; }
+        #snail {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100px;
+            height: 100px;
+            background: url('path/to/snail-image.png') no-repeat center center;
+            background-size: contain;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas1"></canvas>
+    <div id="snail"></div>
+    <script>
+        window.addEventListener('load', function(){
+            const canvas = document.getElementById('canvas1');
+            const ctx = canvas.getContext('2d');
+            const snail = document.getElementById('snail');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            class Microphone {
+                constructor(fftSize) {
+                    this.initialized = false;
+                    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+                        this.audioCtx = new AudioContext();
+                        this.microphone = this.audioCtx.createMediaStreamSource(stream);
+                        this.analyser = this.audioCtx.createAnalyser();
+                        this.analyser.fftSize = fftSize;
+                        const bufferLength = this.analyser.frequencyBinCount;
+                        this.dataArray = new Uint8Array(bufferLength);
+                        this.microphone.connect(this.analyser);
+                        this.initialized = true;
+                    }).catch((err) => {
+                        alert(err);
+                    });
+                }
+
+                getSamples() {
+                    this.analyser.getByteTimeDomainData(this.dataArray);
+                    let normSamples = [...this.dataArray].map(x => x / 128 - 1);
+                    return normSamples;
+                }
+
+                getVolume() {
+                    this.analyser.getByteTimeDomainData(this.dataArray);
+                    let normSamples = [...this.dataArray].map(x => x / 128 - 1);
+                    let sum = 0;
+                    for (let i = 0; i < normSamples.length; i++) {
+                        sum += normSamples[i] * normSamples[i];
+                    }
+                    let volume = Math.sqrt(sum / normSamples.length);
+                    return volume;
+                }
+            }
+
+            // Changeable variables
+            let fftSize = 1024;
+            let baseFractalDepth = 3;
+            let sizeReductionFactor = 0.6;
+            let colorRange = 180;
+            let initialSize = 200;
+            let smoothingFactor = 0.05; // Smoothing factor for audio input
+
+            const microphone = new Microphone(fftSize);
+            let smoothedMicInput = 0; // Initialize smoothed mic input
+
+            function drawFractal(x, y, size, depth, micInput) {
+                if (depth === 0) return;
+
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.strokeStyle = `hsl(${micInput * colorRange + 180}, 100%, 50%)`; // Adjust color range
+                ctx.lineWidth = size / 50; // Adjust line width
+                ctx.strokeRect(-size / 2, -size / 2, size, size);
+
+                const newSize = size * sizeReductionFactor * (1 + micInput); // Adjust size based on mic input
+                drawFractal(newSize, newSize, newSize, depth - 1, micInput);
+                drawFractal(-newSize, newSize, newSize, depth - 1, micInput);
+                drawFractal(newSize, -newSize, newSize, depth - 1, micInput);
+                drawFractal(-newSize, -newSize, newSize, depth - 1, micInput);
+                ctx.restore();
+            }
+            
+
+            function animate() {
+                if (microphone.initialized) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    const samples = microphone.getSamples();
+                    const volume = microphone.getVolume();
+                    const micInput = samples[0];
+
+                    // Apply smoothing to mic input
+                    smoothedMicInput += (micInput - smoothedMicInput) * smoothingFactor;
+
+                    // Adjust fractal depth based on smoothed mic input
+                    const fractalDepth = Math.floor(baseFractalDepth + smoothedMicInput * 50);
+
+                    ctx.save();
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    drawFractal(0, 0, initialSize, fractalDepth, smoothedMicInput);
+                    ctx.restore();
+
+                    snail.style.transform = `translate(-50%, -50%) scale(${(1 + volume)}, ${(1 + volume * 2)})`;
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+
+            window.addEventListener('resize', function(){
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+        });
+    </script>
+</body>
+</html>
